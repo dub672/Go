@@ -1046,7 +1046,7 @@ function lobbyTick(dt){
  let key=null,robe=false;for(const h of hands){if(!h.userData.src)continue;const v=h.localToWorld(new V(0,0,-.11));let best=.09;for(const q of keypad){const k=v.distanceTo(q.o.position);if(k<best){best=k;key=q.k}}}
  if(key!==lastKey){lastKey=key;if(key)press(key)}
  if(robe&&!lobbyTick.r&&!wardrobeOpen){wardrobeOpen=true;thump(.4)}lobbyTick.r=robe;
- const near=Math.abs(head.x-138)<5&&head.z>17&&head.z<32;dummy.visible=dface.visible=near;
+ const near=false;dummy.visible=dface.visible=near;
  if(near){const r=new THREE.Euler().setFromQuaternion((ren.xr.isPresenting?ren.xr.getCamera(cam):cam).getWorldQuaternion(new THREE.Quaternion()),'YXZ').y;
   dface.position.set(head.x,head.y,34-head.z);dummy.position.set(head.x,head.y-.3,34-head.z);dummy.rotation.y=Math.PI-r;const q=new THREE.Euler().setFromQuaternion((ren.xr.isPresenting?ren.xr.getCamera(cam):cam).getWorldQuaternion(new THREE.Quaternion()),'YXZ');dface.rotation.set(q.x,Math.PI-r,-q.z,'YXZ')}
  if(near)ground_(dummy,ground(head.x,head.z,ren.xr.isPresenting?rig.position.y-off:jy)-.06,dface,1.1);
@@ -1390,14 +1390,18 @@ function puppyTick(dt){const T=Date.now()/1000,c=Math.floor(T/25),u=T-c*25,rest=
  purrT-=dt;purrTag.visible=purrT>0;if(purrT>0){purrTag.position.set(at.x,.95,at.z);purrTag.lookAt(cam.getWorldPosition(new V()))}}
 const myTag=nameTag();
 let slowT=0,slowN=0;
-ren.setAnimationLoop(()=>{
+// headset speed-up: only the 6 point lights that matter most near the player are drawn
+let lightNext=0;function lightCull(){const now=performance.now();if(now<lightNext)return;lightNext=now+500;
+ const list=[];scene.traverse(o=>{if(!o.isPointLight)return;for(let q=o.parent;q;q=q.parent)if(!q.visible)return;o.userData.score=o.getWorldPosition(new V()).distanceTo(head)-(o.distance||60);list.push(o)});
+ list.sort((x,y)=>x.userData.score-y.userData.score).forEach((o,i)=>o.visible=i<6)}
+ren.setAnimationLoop(()=>{lightCull();
  const dt=Math.min(clock.getDelta(),.05),vr=ren.xr.isPresenting;
  {
   if(vr){
    const push=new V();let n=0;const pickaxeJoystickOnly=mode===1&&amMonster()&&mine_b()==='blue';
    for(const h of hands){const u=h.userData;if(!u.src)continue;
     h.getWorldPosition(p);
-    const touch=p.y<.3||(p.z>11?p.x>29.7||(p.x<-29.7&&(p.x<-37.7||Math.abs(p.z-15.5)>1.5)):Math.abs(p.x)>109.7)||(p.z>33.7&&p.z<39)||p.z>57.7||p.z<-179.7||shelves.some(([a,b,w,d,t])=>p.y<t+.2&&p.y>t-.35&&Math.abs(p.x-a)<w/2&&Math.abs(p.z-b)<d/2)||(map===2&&floors.some(([a,b,w,d,t])=>p.y<t+.3&&p.y>t-.4&&Math.abs(p.x-a)<w/2&&Math.abs(p.z-b)<d/2))||crates.some(([cx,cz])=>p.y<1.55&&Math.abs(p.x-cx)<.75&&Math.abs(p.z-cz)<.75);
+    const touch=p.y<.3||(p.z>11?(p.x>29.7&&p.x<30.7)||(p.x<-29.7&&p.x>-30.7&&Math.abs(p.z-15.5)>1.5)||(p.x<-37.7&&p.x>-38.7):Math.abs(p.x)>109.7&&Math.abs(p.x)<110.7)||(p.z>33.7&&p.z<39)||(p.z>57.7&&p.z<58.7)||(p.z<-179.7&&p.z>-180.7)||shelves.some(([a,b,w,d,t])=>p.y<t+.2&&p.y>t-.35&&Math.abs(p.x-a)<w/2&&Math.abs(p.z-b)<d/2)||(map===2&&floors.some(([a,b,w,d,t])=>p.y<t+.3&&p.y>t-.4&&Math.abs(p.x-a)<w/2&&Math.abs(p.z-b)<d/2))||crates.some(([cx,cz])=>p.y<1.55&&Math.abs(p.x-cx)<.75&&Math.abs(p.z-cz)<.75);
     if(!pickaxeJoystickOnly&&touch){const nowHand=p.clone();if(u.lastWorld){d.copy(nowHand).sub(u.lastWorld);if(d.length()<.2){push.sub(d);n++}}u.lastWorld=nowHand}else{u.lastWorld=p.clone()}
     u.last=h.position.clone();
     
@@ -1410,7 +1414,7 @@ ren.setAnimationLoop(()=>{
       const a=-Math.sign(x)*Math.PI/6;rig.position.sub(head).applyAxisAngle(new V(0,1,0),a).add(head);rig.rotation.y+=a;turned=true}
      else if(Math.abs(x)<.3)turned=false}}
    if(pickaxeJoystickOnly){vel.set(0,0,0)}
-   else if(n){push.multiplyScalar(1.4/n).clampLength(0,5.5*Math.max(dt,.008));rig.position.add(push);d.copy(push).divideScalar(Math.max(dt,.008));vel.lerp(d,.5).clampLength(0,5.5)}
+   else if(n){push.multiplyScalar(1.4/n).clampLength(0,5.5*Math.max(dt,.008));rig.position.add(push);d.copy(push).divideScalar(Math.max(dt,.008));vel.lerp(d,.5).clampLength(0,5.5);if(d.length()<.25)rig.position.y-=1.5*dt}
    else{vel.y-=8*dt;rig.position.addScaledVector(vel,dt)}
    
    if(vr)off=rise();const G=vr?ground(head.x,head.z,rig.position.y-off)+off:0;if(vr&&rig.position.y<=G){rig.position.y=G;vel.y=Math.max(0,vel.y);const k=Math.exp(-4*dt);vel.x*=k;vel.z*=k}
@@ -2515,7 +2519,7 @@ areas.push([121,155,125,147],[136,140,113,127],[121,155,95,114])}
  taps.push({o:gift,r:1.1,fn:()=>{if(!save.own.includes('monsterset')){if(save.coins<9500){say(`Monster Bundle costs 9500 coins. You have ${save.coins}.`);return}save.coins-=9500;save.own.push('monsterset','fur_monster')}save.hat='monsterset';save.skin='fur_monster';shop();say('Monster Bundle equipped!')}})}
 {const gold=glow(0xffd23f),pink=glow(0xff2bd6),blue=glow(0x2ff0ff);
  box(10,.12,.2,blue,138,4.6,17,A);for(const x of [133,143])box(.2,4.6,.2,blue,x,2.3,17,A);
- box(10,4.5,.2,dark,138,2.25,1.8,A);for(const x of [132.9,143.1])box(.2,4.5,15,dark,x,2.25,9.4,A);box(10,.1,15,mat(0x0b1420,0x0a0814),138,-.1,9.4,A);A.add(label('MIRROR',4,.8,138,3.9,17.7,0,'#3a2a1c','#2ff0ff'));
+ box(10,4.5,.2,dark,138,2.25,1.8,A);for(const x of [132.9,143.1])box(.2,4.5,15,dark,x,2.25,9.4,A);box(10,.1,15,mat(0x0b1420,0x0a0814),138,-.1,9.4,A);
  box(3.8,3.6,.2,mat(0x1a0830,0x14002a),134,1.8,52.6,A);for(const x of [132,136]){box(.18,3.6,.3,pink,x,1.8,52.3,A);ball(.25,gold,x,3.85,52.3,A)}box(4.2,.18,.3,gold,134,3.6,52.3,A);box(4.6,.1,2,pink,134,.04,51.2,A);A.add(label('WARDROBE',3.6,.7,134,4.2,52.2,Math.PI,'#3a2a1c','#ff2bd6'))}
 const pads_=[];{const add=(x,z,text,c,go_)=>{const t=new THREE.Mesh(new THREE.TorusGeometry(1.1,.14,8,32),glow(c));t.rotation.x=Math.PI/2;t.position.set(x,.14,z);A.add(t);A.add(label(text,3.4,.6,x,2.6,z,Math.PI,'#3a2a1c','#ffffff'));pads_.push({x,z,go_})};
  maps.forEach((m,i)=>add(142+(i%4)*6,59+(i/4|0)*5.5,m.name,[0x2ff0ff,0xff2bd6,0x39ff14,0xffd23f][i%4],()=>{choose(i);say('Welcome to the '+m.name+' lobby')}));
@@ -2858,7 +2862,7 @@ const head=(x,z,ry,title,button)=>{const h=new THREE.Group();h.position.set(x,0,
  add(new THREE.PlaneGeometry(1.5,1.12),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}),0,.6,1.38)};
 head(116,51.5,Math.PI,'','Play');head(-12.4,48,Math.PI/2,'Leave','Facility');
 G.add(label('BE THE MONSTER',3.6,.7,116,3.85,50.9,Math.PI,'#0a0506','#ff4a30'));
-const frame=M(0x17110d,0x060403);for(const [w,h,x,y] of [[.5,4.2,133.2,2.1],[.5,4.2,142.8,2.1],[10.1,.45,138,4.15],[10.1,.35,138,.18]]){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,.5),frame);o.position.set(x,y,17.15);G.add(o)}
+for(const [h,y,c] of [[1.3,.65,0x6a4222],[3.1,2.85,0x6e302c]]){const o=new THREE.Mesh(new THREE.BoxGeometry(10.1,h,.5),M(c,0x0a0503));o.position.set(138,y,17.15);G.add(o)}
 let busy=false;setInterval(()=>{const me=ren.xr.isPresenting?head_pos():rig.position,near=mode===1&&over&&Math.hypot(me.x+10.4,me.z-48)<1.1;if(near&&!busy){if(guest)say('Only the host can leave.');else{mode=0;reset();say('Back to the lobby.')}}busy=near},150);
 function head_pos(){return cam.getWorldPosition(new V())}}
 </script>
